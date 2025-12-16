@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <title>คำต้องเชื่อม Helper</title>
+  <script src="https://cdn.jsdelivr.net/npm/fuse.js@6.6.2"></script>
+  <style>
+    :root{
+      --bg:#f7f7fb;--card:#fff;--border:#e5e7eb;
+      --primary:#2563eb;--danger:#dc2626;--danger-bg:#fee2e2;
+    }
+    *{box-sizing:border-box}
+
+    body{
+      font-family:system-ui,-apple-system,Segoe UI,sans-serif;
+      background:var(--bg);
+      margin:0;
+      min-height:100vh;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+    }
+
+    /* ====== กรอบหลัก อัตราส่วน 16:9 ====== */
+    .app{
+      width:min(100%, 1200px);
+      aspect-ratio:16/9;
+      padding:16px;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+
+    h1{margin:0;font-size:1.5rem}
+
+    .card{
+      background:var(--card);
+      border-radius:14px;
+      padding:14px;
+      box-shadow:0 8px 24px rgba(0,0,0,.06);
+    }
+
+    .header{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+    }
+
+    button{
+      border:none;
+      border-radius:999px;
+      padding:6px 14px;
+      font-size:.85rem;
+      cursor:pointer;
+      background:var(--primary);
+      color:#fff;
+    }
+
+    .input-card{
+      border:2px solid var(--border);
+      min-height:110px;
+    }
+    .input-card.danger{border-color:var(--danger);background:var(--danger-bg)}
+
+    input{
+      width:100%;
+      max-width:360px;
+      padding:8px 12px;
+      border-radius:999px;
+      border:1px solid var(--border);
+      font-size:.95rem;
+    }
+    input:focus{outline:none;border-color:var(--primary)}
+
+    .similar-box{
+      margin-top:8px;
+      padding:6px;
+      border-radius:10px;
+      background:#f3f4f6;
+      min-height:36px;
+      font-size:.85rem;
+    }
+    .similar-box.danger{background:var(--danger-bg)}
+
+    .similar-chip{
+      display:inline-block;
+      background:#fecaca;
+      color:#7f1d1d;
+      padding:2px 8px;
+      border-radius:999px;
+      margin:2px;
+    }
+
+    .words-card{
+      flex:1;
+      display:flex;
+      flex-direction:column;
+    }
+
+    .words-box{
+      flex:1;
+      border:1px solid var(--border);
+      border-radius:12px;
+      padding:10px;
+      display:flex;
+      flex-wrap:wrap;
+      gap:6px;
+      align-content:flex-start;
+      overflow-y:auto;
+    }
+
+    .chip{
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      padding:4px 10px;
+      border-radius:999px;
+      background:#f3f4f6;
+      font-size:.8rem;
+      white-space:nowrap;
+    }
+
+    .del{cursor:pointer;font-weight:bold}
+
+    footer{
+      text-align:right;
+      font-size:.75rem;
+      color:#6b7280;
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <h1>“คำต้องเชื่อม”</h1>
+    <button onclick="resetGame()">เริ่มเกมใหม่</button>
+  </div>
+
+  <div id="inputCard" class="card input-card">
+    <input id="newWord" type="text" placeholder="พิมพ์คำแล้วกด Enter" />
+    <div id="similarBox" class="similar-box"></div>
+  </div>
+
+  <div class="card words-card">
+    <h3>คำที่ส่งไปแล้ว</h3>
+    <div id="wordsBox" class="words-box"></div>
+  </div>
+
+  <footer>Enter = ส่งคำ | ✕ = ลบคำ</footer>
+</div>
+
+<script>
+  let words=[];
+  const input=document.getElementById('newWord');
+  const similarBox=document.getElementById('similarBox');
+  const inputCard=document.getElementById('inputCard');
+
+  const fuse=()=>new Fuse(words,{threshold:0.4});
+
+  input.addEventListener('keydown',e=>{
+    if(e.key==='Enter') addWord();
+    setTimeout(checkSimilar,0);
+  });
+
+  function addWord(){
+    const w=input.value.trim();
+    if(!w) return;
+    if(!words.includes(w)) words.push(w);
+    input.value='';
+    render();
+  }
+
+  /* ===== ตรวจคำย่อยซ้ำ (เช่น ไม้ ใน ต้นไม้/ใบไม้) ===== */
+  function hasSubOverlap(a,b){
+    for(let i=0;i<b.length-1;i++){
+      for(let j=i+2;j<=b.length;j++){
+        const sub=b.slice(i,j);
+        if(a.includes(sub)) return sub;
+      }
+    }
+    return null;
+  }
+
+  function checkSimilar(){
+    const q=input.value.trim();
+    similarBox.innerHTML='';
+    inputCard.classList.remove('danger');
+    similarBox.classList.remove('danger');
+    if(!q) return;
+
+    const fuseResults=fuse().search(q).map(r=>r.item);
+    const overlapResults=[];
+
+    words.forEach(w=>{
+      if(hasSubOverlap(w,q)) overlapResults.push(w);
+    });
+
+    const results=[...new Set([...fuseResults,...overlapResults])];
+
+    if(results.length){
+      inputCard.classList.add('danger');
+      similarBox.classList.add('danger');
+    }
+
+    results.forEach(w=>{
+      const s=document.createElement('span');
+      s.className='similar-chip';
+      s.textContent=w;
+      similarBox.appendChild(s);
+    });
+  }
+
+  function removeWord(w){
+    words=words.filter(x=>x!==w);
+    render();
+  }
+
+  function resetGame(){
+    words=[];
+    input.value='';
+    similarBox.innerHTML='';
+    inputCard.classList.remove('danger');
+    similarBox.classList.remove('danger');
+    render();
+  }
+
+  function render(){
+    const box=document.getElementById('wordsBox');
+    box.innerHTML='';
+    words.forEach(w=>{
+      const d=document.createElement('div');
+      d.className='chip';
+      d.innerHTML=`${w}<span class="del" onclick="removeWord('${w}')">✕</span>`;
+      box.appendChild(d);
+    });
+    checkSimilar();
+  }
+</script>
+</body>
+</html>
